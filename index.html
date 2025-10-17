@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Hub Dashboard</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Stili personalizzati per migliorare l'aspetto */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Nasconde le sezioni non attive */
+        .page-section {
+            display: none;
+        }
+        .page-section.active {
+            display: block;
+        }
+        /* Stile per il drag-and-drop */
+        .drop-zone {
+            border: 2px dashed #ccc;
+            border-radius: 0.5rem;
+            padding: 2rem;
+            text-align: center;
+            transition: background-color: 0.2s;
+        }
+        .drop-zone.dragover {
+            background-color: #e9e9e9;
+        }
+        /* Stile per modali */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        #toast {
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-invoice, #printable-invoice * {
+                visibility: visible;
+            }
+            #printable-invoice {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+        }
+    </style>
+    <!-- Import Google Fonts for a better look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Google API Scripts -->
+    <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Overlay per il menu mobile -->
+    <div id="mobile-menu-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-30 hidden md:hidden"></div>
+
+    <!-- Sidebar di Navigazione -->
+    <aside id="sidebar" class="w-64 bg-white shadow-md flex flex-col p-4 fixed h-full z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
+        <div class="flex items-center mb-8">
+            <div class="bg-indigo-600 text-white p-2 rounded-lg mr-3">
+                <i data-lucide="briefcase"></i>
+            </div>
+            <h1 class="text-xl font-bold text-indigo-600">Business Hub</h1>
+        </div>
+        <nav class="flex-grow">
+            <ul class="space-y-2">
+                <li><a href="#dashboard" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium bg-indigo-100 text-indigo-700"><i data-lucide="layout-dashboard" class="mr-3"></i>Dashboard</a></li>
+                <li><a href="#social" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="share-2" class="mr-3"></i>Social</a></li>
+                <li><a href="#reports" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="bar-chart-3" class="mr-3"></i>Informes</a></li>
+                <li><a href="#clients" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="users" class="mr-3"></i>Clientes</a></li>
+                <li><a href="#invoicing" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="file-text" class="mr-3"></i>Facturación</a></li>
+                <li><a href="#projects" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="folder-kanban" class="mr-3"></i>Proyectos</a></li>
+                <li><a href="#calendar" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="calendar" class="mr-3"></i>Calendario</a></li>
+            </ul>
+        </nav>
+        <div class="mt-auto">
+             <a href="#company-info" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="building-2" class="mr-3"></i>Info Empresa</a>
+             <a href="#settings" class="nav-link flex items-center p-2 text-gray-700 rounded-lg hover:bg-indigo-50 font-medium"><i data-lucide="settings" class="mr-3"></i>Configuración</a>
+        </div>
+    </aside>
+
+    <div class="w-full md:ml-64">
+        <!-- Header per mobile con pulsante menu -->
+        <header class="md:hidden flex justify-between items-center p-4 bg-white shadow-md sticky top-0 z-20">
+            <h1 class="text-lg font-bold text-indigo-600">Business Hub</h1>
+            <button id="mobile-menu-btn" class="p-2">
+                <i data-lucide="menu"></i>
+            </button>
+        </header>
+
+        <!-- Contenuto Principale -->
+        <main class="flex-1 p-4 md:p-8">
+            <!-- Sezione Dashboard -->
+            <section id="dashboard" class="page-section active">
+                <h2 class="text-3xl font-bold mb-6">Dashboard</h2>
+                <div id="connections-status" class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-8">
+                    <!-- Status delle connessioni verrà renderizzato qui -->
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+                     <!-- Metriche verranno renderizzate qui -->
+                     <div id="gmail-metrics" class="bg-white p-6 rounded-xl shadow-sm hidden"></div>
+                     <div id="whatsapp-metrics" class="bg-white p-6 rounded-xl shadow-sm"></div>
+                     <div id="instagram-metrics" class="bg-white p-6 rounded-xl shadow-sm"></div>
+                     <div id="facebook-metrics" class="bg-white p-6 rounded-xl shadow-sm"></div>
+                     <div id="google-metrics" class="bg-white p-6 rounded-xl shadow-sm lg:col-span-2 xl:col-span-4"></div>
+                </div>
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                    <div class="xl:col-span-2 bg-white p-6 rounded-xl shadow-sm">
+                        <h3 class="text-lg font-semibold mb-4">Crecimiento de Seguidores (Últimos 6 Meses)</h3>
+                        <canvas id="followersChart"></canvas>
+                    </div>
+                    <div id="recent-projects" class="bg-white p-6 rounded-xl shadow-sm">
+                        <!-- Progetti recenti verranno renderizzati qui -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sezione Social -->
+            <section id="social" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Crear Contenido Social</h2>
+                <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div>
+                        <div class="mb-6">
+                            <label class="font-semibold text-gray-700 block mb-2">Paso 1: Elige el formato</label>
+                            <select id="post-format" class="w-full p-3 border rounded-lg bg-gray-50">
+                                <option value="post">Post (Instagram, Facebook, Linkedin, Google Business)</option>
+                                <option value="story">Historia (Instagram, Facebook, WhatsApp)</option>
+                                <option value="reel">Reel (Instagram, Facebook)</option>
+                            </select>
+                        </div>
+                        <div class="mb-6">
+                            <label class="font-semibold text-gray-700 block mb-2">Paso 2: Selecciona plataformas</label>
+                            <div id="platform-selection" class="space-y-2">
+                               <!-- Checkbox delle piattaforme verranno renderizzate qui -->
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="font-semibold text-gray-700 block mb-2">Paso 3: Crea tu contenido</label>
+                            <textarea id="social-text" class="w-full p-3 border rounded-lg h-32" placeholder="Escribe tu texto aquí..."></textarea>
+                            <p class="text-right text-sm text-gray-500"><span id="char-count">0</span> / 2200</p>
+                        </div>
+                         <div class="mb-6">
+                            <label class="font-semibold text-gray-700 block mb-2">Paso 4: Aggiungi Media</label>
+                            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                                <button type="button" id="upload-from-device-btn" class="w-full flex items-center justify-center bg-gray-100 text-gray-700 p-3 rounded-lg hover:bg-gray-200 font-semibold">
+                                    <i data-lucide="upload-cloud" class="mr-2"></i>Carica da Dispositivo
+                                </button>
+                                <input type="file" id="social-file-input" class="hidden" accept="image/*,video/*">
+                                <button type="button" id="upload-from-drive-btn" class="w-full flex items-center justify-center bg-blue-100 text-blue-800 p-3 rounded-lg hover:bg-blue-200 font-semibold">
+                                    <i data-lucide="folder-search" class="mr-2"></i>Carica da Google Drive
+                                </button>
+                            </div>
+                            <div id="social-file-preview-container" class="mt-4 text-sm text-gray-600"></div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
+                            <button id="publish-now-btn" class="bg-indigo-600 text-white font-bold py-3 px-6 rounded-lg w-full hover:bg-indigo-700 transition">Publicar Ahora</button>
+                            <button id="schedule-post-btn" class="bg-gray-800 text-white font-bold py-3 px-6 rounded-lg w-full hover:bg-gray-900 transition flex items-center justify-center"><i data-lucide="clock" class="mr-2"></i>Pianifica</button>
+                        </div>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg flex flex-col items-center justify-center min-h-[20rem]">
+                        <p class="text-gray-500 mb-2 font-medium">Vista Previa</p>
+                        <div id="social-preview" class="w-full h-96 bg-white rounded-md shadow-inner flex items-center justify-center p-4">
+                             <p class="text-gray-400 text-center">La vista previa aparecerá qui.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sezione Informes -->
+            <section id="reports" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Informes de Rendimiento</h2>
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <div class="flex items-center space-x-2 w-full md:w-auto">
+                        <input type="date" class="p-2 border rounded-lg bg-white w-full">
+                        <span class="hidden md:inline">-</span>
+                        <input type="date" class="p-2 border rounded-lg bg-white w-full">
+                        <button class="bg-indigo-600 text-white px-4 py-2 rounded-lg">Filtrar</button>
+                    </div>
+                    <button id="export-pdf-btn" class="flex items-center bg-white text-gray-700 px-4 py-2 rounded-lg border hover:bg-gray-50 w-full md:w-auto justify-center"><i data-lucide="download" class="mr-2 h-5 w-5"></i>Exportar PDF</button>
+                </div>
+                <div id="kpi-cards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+                    <!-- KPIs verranno renderizzati qui -->
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                    <div class="lg:col-span-3 bg-white p-6 rounded-xl shadow-sm">
+                        <h3 class="text-lg font-semibold mb-4">Estado de los Proyectos</h3>
+                        <canvas id="projectsStatusChart"></canvas>
+                    </div>
+                    <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm">
+                        <h3 class="text-lg font-semibold mb-4">Origen de Clientes</h3>
+                        <canvas id="clientsSourceChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sezione Clienti (CRM) -->
+            <section id="clients" class="page-section">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <h2 class="text-3xl font-bold">Gestión de Clientes</h2>
+                    <div class="flex space-x-2 w-full md:w-auto">
+                        <button id="import-clients-btn" class="w-full justify-center bg-white text-gray-700 px-4 py-2 rounded-lg border hover:bg-gray-50 font-semibold flex items-center"><i data-lucide="upload" class="mr-2 h-5 w-5"></i>Importar</button>
+                        <button id="add-client-btn" class="w-full justify-center bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 font-semibold flex items-center"><i data-lucide="plus" class="mr-2 h-5 w-5"></i>Añadir</button>
+                    </div>
+                </div>
+                 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+                    <table class="w-full min-w-[640px]">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="p-4 text-left font-semibold text-gray-600">Nombre</th>
+                                <th class="p-4 text-left font-semibold text-gray-600">Email</th>
+                                <th class="p-4 text-left font-semibold text-gray-600 hidden sm:table-cell">Teléfono</th>
+                                <th class="p-4 text-left font-semibold text-gray-600 hidden md:table-cell">Origen</th>
+                                <th class="p-4 text-left font-semibold text-gray-600">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clients-table-body">
+                            <!-- Righe dei clienti verranno renderizzate qui -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Sezione Facturación -->
+            <section id="invoicing" class="page-section">
+                 <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold">Facturación</h2>
+                    <button id="new-invoice-btn" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 font-semibold flex items-center"><i data-lucide="plus" class="mr-2 h-5 w-5"></i>Nueva Factura</button>
+                </div>
+                <div id="invoices-list-container" class="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <!-- Elenco fatture verrà renderizzato qui -->
+                </div>
+            </section>
+
+            <!-- Sezione Proyectos (ERP) -->
+            <section id="projects" class="page-section">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold">Gestión de Proyectos</h2>
+                    <button id="new-project-btn" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 font-semibold flex items-center"><i data-lucide="plus" class="mr-2 h-5 w-5"></i>Nuevo Proyecto</button>
+                </div>
+                <div id="projects-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    <!-- Schede progetto verranno renderizzate qui -->
+                </div>
+            </section>
+
+            <!-- Sezione Calendario -->
+            <section id="calendar" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Calendario de Proyectos</h2>
+                <div class="bg-white rounded-xl shadow-sm p-4 md:p-6">
+                     <div class="flex justify-between items-center mb-4">
+                        <button id="prev-month" class="p-2 rounded-full hover:bg-gray-100"><i data-lucide="chevron-left"></i></button>
+                        <h3 id="month-year" class="text-xl font-semibold text-center"></h3>
+                        <button id="next-month" class="p-2 rounded-full hover:bg-gray-100"><i data-lucide="chevron-right"></i></button>
+                     </div>
+                     <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+                         <!-- Griglia del calendario verrà renderizzata qui -->
+                     </div>
+                </div>
+                <div id="calendar-details" class="mt-6 bg-white rounded-xl shadow-sm p-4 md:p-6">
+                    <h3 class="font-semibold mb-4">Proyectos para la fecha seleccionada:</h3>
+                    <div id="selected-date-projects">
+                        <p class="text-gray-500">Haz clic en un día para ver los detalles.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sezione Info Empresa -->
+            <section id="company-info" class="page-section">
+                 <h2 class="text-3xl font-bold mb-6">Información de la Empresa</h2>
+                 <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm max-w-2xl">
+                    <form id="company-info-form" class="space-y-6">
+                        <div>
+                            <label for="company-name" class="font-medium">Nombre de la Empresa</label>
+                            <input type="text" id="company-name" class="w-full p-2 border rounded-lg mt-1">
+                        </div>
+                        <div>
+                            <label class="font-medium">Tipo</label>
+                            <div class="flex space-x-4 mt-2">
+                                <label><input type="radio" name="company-type" value="Profesional" class="mr-1"> Profesional</label>
+                                <label><input type="radio" name="company-type" value="Empresa" class="mr-1"> Empresa</label>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="company-vat" class="font-medium">CIF/NIF</label>
+                            <input type="text" id="company-vat" class="w-full p-2 border rounded-lg mt-1">
+                        </div>
+                         <div>
+                            <label for="company-address" class="font-medium">Dirección</label>
+                            <textarea id="company-address" class="w-full p-2 border rounded-lg mt-1 h-24"></textarea>
+                        </div>
+                        <div>
+                            <label class="font-medium">Logo</label>
+                            <div class="mt-2 flex items-center space-x-4">
+                                 <img id="logo-preview" src="https://placehold.co/80x80/e2e8f0/e2e8f0?text=Logo" class="w-20 h-20 rounded-lg bg-gray-200 object-cover">
+                                 <label class="cursor-pointer bg-white text-gray-700 px-4 py-2 rounded-lg border hover:bg-gray-50 font-semibold">
+                                     Cambiar Logo
+                                     <input type="file" id="logo-upload" class="hidden" accept="image/*">
+                                 </label>
+                            </div>
+                        </div>
+                        <button type="submit" class="bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-indigo-700 transition">Guardar Cambios</button>
+                    </form>
+                 </div>
+            </section>
+
+            <!-- Sezione Configurazione -->
+            <section id="settings" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Configuración</h2>
+                <div class="space-y-8 max-w-3xl">
+                    <div class="bg-white p-6 rounded-xl shadow-sm">
+                        <h3 class="text-lg font-semibold mb-4">Conexión con Google</h3>
+                        <p class="text-gray-600 mb-4">Connetti il tuo account Google per abilitare il salvataggio su Drive, le statistiche di Business e altro.</p>
+                        <button id="authorize_button" class="bg-blue-500 text-white font-bold py-2 px-4 rounded-lg flex items-center hover:bg-blue-600 transition disabled:bg-gray-400" disabled>
+                            <i data-lucide="link" class="mr-2"></i>Connetti Account Google
+                        </button>
+                         <button id="signout_button" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg flex items-center hover:bg-red-600 transition hidden">
+                            <i data-lucide="unlink" class="mr-2"></i>Disconnetti Google
+                        </button>
+                        <p id="drive-status" class="mt-3 text-sm font-medium text-red-600"></p>
+                    </div>
+                     <div class="bg-white p-6 rounded-xl shadow-sm">
+                        <h3 class="text-lg font-semibold mb-4">Cuentas Sociales</h3>
+                         <div id="social-connections-settings" class="space-y-3">
+                            <!-- Connessioni social verranno renderizzate qui -->
+                        </div>
+                     </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 md:bottom-8 md:right-8 bg-gray-900 text-white py-3 px-6 rounded-lg shadow-lg transform translate-y-20 opacity-0 z-50">
+        <p id="toast-message">Messaggio</p>
+    </div>
+
+    <!-- MODALI -->
+    <div id="modal-container">
+        <!-- I modali verranno iniettati qui da JavaScript per mantenere il corpo del documento pulito -->
+    </div>
+
+    <!-- Invoice Printable Area -->
+    <div id="printable-invoice" class="p-8"></div>
+
+
+    <!-- Script Principale -->
+    <script>
+        // --- INIZIALIZZAZIONE GLOBALE PER LE API ESTERNE ---
+        window.gapiLoaded = () => window.dispatchEvent(new Event('gapi-loaded'));
+        window.gisLoaded = () => window.dispatchEvent(new Event('gis-loaded'));
+
+        // --- LOGICA PRINCIPALE DELL'APPLICAZIONE ---
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- CONFIGURAZIONE E VARIABILI GLOBALI ---
+            const API_KEY = ""; // Inserisci la tua API Key di Google
+            const CLIENT_ID = ""; // Inserisci il tuo Client ID di Google
+            const INSTAGRAM_CLIENT_ID = ""; // Inserisci il tuo ID App Instagram
+            const INSTAGRAM_REDIRECT_URI = "https://example.com/auth/instagram/callback"; // Sostituisci con il tuo URI di reindirizzamento reale
+
+            let tokenClient;
+            let gapiInited = false;
+            let gisInited = false;
+            let dataFileId = null;
+            let pickerApiLoaded = false;
+            let toastTimeout;
+            let socialPostMedia = null;
+
+            const defaultAppData = {
+                companyInfo: { name: "La Mia Azienda", type: "Empresa", vat: "B12345678", address: "Via Esempio 123, 08001 Barcellona", logo: null },
+                connections: { instagram: false, facebook: false, whatsapp: false, linkedin: false, google: false, googleDrive: false, googleCalendar: false, googleBusiness: false, gmail: false },
+                clients: [
+                    { id: 1, name: "Mario Rossi", email: "mario.rossi@email.com", phone: "+34 123 456 789", source: "Facebook", address: "Via Roma 1, Madrid", vat: "X1234567Z", nationality: "Italiano", socialProfile: "https://facebook.com/mariorossi", notes: "Interessato alla campagna Q4." },
+                ],
+                projects: [
+                    { id: 1, name: "Lancio Nuovo Sito Web", description: "Rinnovamento completo del sito web.", status: "In Corso", startDate: "2025-10-01", duration: 45, members: [{ email: 'utente@esempio.com', role: 'Propietario' }], files: [{ id: '1-isP1QKwccu9C2v3U9p9WO_EXAMPLE1', name: "Specifiche.gdoc", type: "application/vnd.google-apps.document"}, {id: '1-isP1QKwccu9C2v3U9p9WO_EXAMPLE2', name: "Budget.gsheet", type: "application/vnd.google-apps.spreadsheet"}] },
+                ],
+                invoices: [],
+            };
+            let appData = JSON.parse(JSON.stringify(defaultAppData));
+
+            // --- GESTIONE AUTENTICAZIONE E API ---
+            window.addEventListener('gapi-loaded', () => gapi.load('client:picker', initializeGapiClient));
+            window.addEventListener('gis-loaded', initializeGisClient);
+
+            async function initializeGapiClient() {
+                if (!checkApiKeys()) return;
+                try {
+                    await gapi.client.init({
+                        apiKey: API_KEY,
+                        discoveryDocs: ["https://www.googleapis.com/discovery/v1/apis/drive/v3/rest", "https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest"],
+                    });
+                    gapiInited = true;
+                    pickerApiLoaded = true;
+                    maybeEnableButtons();
+                } catch (error) {
+                    handleApiError("GAPI", error);
+                }
+            }
+
+            function initializeGisClient() {
+                if (!checkApiKeys()) return;
+                try {
+                    tokenClient = google.accounts.oauth2.initTokenClient({
+                        client_id: CLIENT_ID, scope: '', callback: '',
+                    });
+                    gisInited = true;
+                    maybeEnableButtons();
+                } catch (error) {
+                    handleApiError("GIS", error);
+                }
+            }
+
+            function checkApiKeys() {
+                const driveStatusEl = document.getElementById('drive-status');
+                if (!API_KEY || !CLIENT_ID) {
+                    driveStatusEl.innerHTML = `<strong>Configurazione API di Google mancante.</strong><br>Inserisci le tue credenziali nel codice per abilitare l'integrazione.`;
+                    document.getElementById('authorize_button').disabled = true;
+                    return false;
+                }
+                return true;
+            }
+
+            function maybeEnableButtons() {
+                if (gapiInited && gisInited) {
+                    document.getElementById('authorize_button').disabled = false;
+                    document.getElementById('drive-status').textContent = '';
+                }
+            }
+
+            function handleApiError(apiName, error) {
+                 console.error(`Error initializing ${apiName} client:`, error);
+                 document.getElementById('drive-status').textContent = `Errore: Credenziali di ${apiName} non valide.`;
+            }
+
+            function handleAuthClick() {
+                if (!tokenClient) {
+                    showToast('Le API di Google non sono pronte. Riprova tra un istante.', 'info');
+                    return;
+                }
+                openGoogleScopeModal();
+            }
+
+            function handleSignoutClick() {
+                const token = gapi.client.getToken();
+                if (token !== null) {
+                    google.accounts.oauth2.revoke(token.access_token);
+                    gapi.client.setToken('');
+                    document.getElementById('authorize_button').innerText = 'Conectar Google';
+                    document.getElementById('signout_button').classList.add('hidden');
+                    document.getElementById('drive-status').textContent = '';
+                    dataFileId = null;
+                    Object.keys(appData.connections).forEach(key => {
+                        if (key.startsWith('google')) appData.connections[key] = false;
+                    });
+                    renderAllComponents();
+                    showToast('Disconnesso da Google.');
+                }
+            }
+
+            function handleSocialConnect(platform) {
+                let authUrl;
+                const platformName = platform.charAt(0).toUpperCase() + platform.slice(1);
+
+                switch (platform) {
+                    case 'facebook':
+                        authUrl = 'https://www.facebook.com/login/';
+                        window.open(authUrl, `_blank`, 'width=800,height=700');
+                        break;
+                    case 'instagram':
+                        if (!INSTAGRAM_CLIENT_ID || !INSTAGRAM_REDIRECT_URI) {
+                            showToast('ID Cliente Instagram non configurato nel codice.', 'error');
+                            return;
+                        }
+                        const scope = "user_profile,user_media";
+                        authUrl = `https://api.instagram.com/oauth/authorize?client_id=${INSTAGRAM_CLIENT_ID}&redirect_uri=${encodeURIComponent(INSTAGRAM_REDIRECT_URI)}&scope=${scope}&response_type=code`;
+                        window.open(authUrl, `_blank`, 'width=800,height=700');
+                        return;
+                    case 'linkedin':
+                        authUrl = 'https://www.linkedin.com/login/';
+                        window.open(authUrl, `_blank`, 'width=800,height=700');
+                        break;
+                    case 'google':
+                        handleAuthClick();
+                        return;
+                    case 'whatsapp':
+                        authUrl = 'https://web.whatsapp.com/';
+                        window.open(authUrl, `_blank`, 'width=1000,height=800');
+                        break;
+                }
+
+                showToast(`Connessione a ${platformName} avviata...`, 'info');
+                setTimeout(() => {
+                    // Always set to true on connect, never toggle
+                    appData.connections[platform] = true;
+                    renderSettings();
+                    renderConnectionsStatus(); // Update dashboard status indicators
+                    saveDataToDrive();
+                    showToast(`${platformName} connesso con successo (simulazione).`, 'success');
+                }, 3000);
+            }
+
+            function handleSocialDisconnect(platform) {
+                const platformName = platform.charAt(0).toUpperCase() + platform.slice(1);
+                appData.connections[platform] = false;
+                renderSettings();
+                renderConnectionsStatus();
+                saveDataToDrive();
+                showToast(`${platformName} disconnesso.`, 'info');
+            }
+
+            // --- FUNZIONI DI UTILITÀ ---
+            function showToast(message, type = 'success', duration = 3000) {
+                const toast = document.getElementById('toast');
+                const toastMessage = document.getElementById('toast-message');
+                toastMessage.textContent = message;
+                toast.className = `fixed bottom-4 right-4 md:bottom-8 md:right-8 text-white py-3 px-6 rounded-lg shadow-lg transform translate-y-20 opacity-0 z-50 ${type === 'error' ? 'bg-red-600' : (type === 'info' ? 'bg-blue-600' : 'bg-gray-900')}`;
+                clearTimeout(toastTimeout);
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-20', 'opacity-0');
+                });
+                toastTimeout = setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, duration);
+            }
+
+            function getDueDate(startDateStr, durationDays) {
+                if (!startDateStr || !durationDays) return 'N/A';
+                const startDate = new Date(startDateStr);
+                startDate.setDate(startDate.getDate() + parseInt(durationDays));
+                return startDate.toISOString().split('T')[0];
+            }
+
+            async function downloadFile(fileId, fileName) {
+                 if (!gapi.client.getToken()) { showToast('Devi essere connesso a Google Drive per scaricare.', 'error'); return; }
+                 try {
+                    const response = await gapi.client.drive.files.get({ fileId: fileId, alt: 'media' });
+                    const blob = new Blob([response.body], { type: response.headers['Content-Type'] });
+                    const link = document.createElement('a');
+                    link.href = window.URL.createObjectURL(blob);
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                 } catch (error) {
+                    showToast('Errore durante il download del file.', 'error');
+                    console.error(error);
+                 }
+            }
+
+            function openProjectFile(file) {
+                if (!appData.connections.googleDrive) { showToast('Devi connettere Google Drive per aprire i file.', 'error'); return; }
+                let url;
+                switch(file.type) {
+                    case 'application/vnd.google-apps.document': url = `https://docs.google.com/document/d/${file.id}/edit`; break;
+                    case 'application/vnd.google-apps.spreadsheet': url = `https://docs.google.com/spreadsheets/d/${file.id}/edit`; break;
+                    case 'application/vnd.google-apps.presentation': url = `https://docs.google.com/presentation/d/${file.id}/edit`; break;
+                    default: downloadFile(file.id, file.name); return;
+                }
+                window.open(url, '_blank');
+            }
+
+            function getIconForFileType(mimeType = '') {
+                if (!mimeType) return 'file';
+                if (mimeType.includes('spreadsheet') || mimeType.includes('sheet')) return 'file-spreadsheet';
+                if (mimeType.includes('presentation')) return 'file-presentation';
+                if (mimeType.includes('document')) return 'file-text';
+                if (mimeType.startsWith('image/')) return 'file-image';
+                if (mimeType.startsWith('video/')) return 'clapperboard';
+                if (mimeType.includes('pdf')) return 'file-type-2';
+                return 'file';
+            }
+
+            // --- FUNZIONI CORE DELL'APP ---
+
+            function initializeDashboard() { renderAllComponents(); }
+
+            function renderAllComponents() {
+                lucide.createIcons();
+                renderConnectionsStatus();
+                renderDashboardMetrics();
+                renderFollowersChart();
+                renderRecentProjects();
+                renderPlatformSelection();
+                renderReports();
+                renderClientsTable();
+                renderProjectsList();
+                renderCalendar();
+                renderCompanyInfoForm();
+                renderSettings();
+                renderInvoicesList();
+            }
+
+            function navigateTo(hash) {
+                const activeHash = hash || '#dashboard';
+                document.querySelectorAll('.page-section').forEach(s => s.classList.toggle('active', '#' + s.id === activeHash));
+                document.querySelectorAll('.nav-link').forEach(l => {
+                    const linkHash = l.getAttribute('href');
+                    l.classList.toggle('bg-indigo-100', linkHash === activeHash);
+                    l.classList.toggle('text-indigo-700', linkHash === activeHash);
+                });
+            }
+
+            async function findOrCreateDataFile() { /*...*/ }
+            async function loadDataFromDrive() { /*...*/ }
+            async function createDataFile() { /*...*/ }
+            function saveDataToDrive() { /*...*/ }
+            function renderConnectionsStatus() {
+                 const container = document.getElementById('connections-status');
+                const relevantConnections = Object.fromEntries(Object.entries(appData.connections).filter(([key]) => !key.startsWith('google') || key === 'google'));
+                container.innerHTML = Object.entries(relevantConnections).map(([key, connected]) => `
+                    <div class="bg-white p-4 rounded-xl shadow-sm flex items-center">
+                        <span class="w-3 h-3 ${connected ? 'bg-green-500' : 'bg-red-500'} rounded-full mr-3"></span>
+                        <span class="font-semibold">${key.charAt(0).toUpperCase() + key.slice(1)}</span>
+                    </div>
+                `).join('');
+            }
+            function renderDashboardMetrics() {
+                renderGmailMetrics();
+                renderWhatsappMetrics();
+                document.getElementById('instagram-metrics').innerHTML = `<h3 class="font-semibold text-lg mb-2">Instagram</h3><p class="text-3xl font-bold">10,450</p><p class="text-gray-500">Seguidores</p><div class="flex justify-between text-sm mt-4"><span><span class="font-bold">1.2k</span> Likes</span><span><span class="font-bold">340</span> Commenti</span></div>`;
+                document.getElementById('facebook-metrics').innerHTML = `<h3 class="font-semibold text-lg mb-2">Facebook</h3><p class="text-3xl font-bold">5,820</p><p class="text-gray-500">Fans</p><div class="flex justify-between text-sm mt-4"><span><span class="font-bold">890</span> Likes</span><span><span class="font-bold">150</span> Condivisioni</span></div>`;
+                const googleContainer = document.getElementById('google-metrics');
+                let googleContent = `<h3 class="font-semibold text-lg mb-2">Google Business Profile</h3>`;
+                if (appData.connections.googleBusiness) {
+                    const reviewLink = "https://search.google.com/local/reviews";
+                    googleContent += `
+                    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="bg-gray-50 p-4 rounded-lg"><h4 class="font-semibold mb-3 text-gray-700">Azioni dei Clienti</h4><div class="space-y-3"><div class="flex items-center justify-between"><span class="flex items-center text-sm"><i data-lucide="mouse-pointer-click" class="w-4 h-4 mr-2 text-indigo-500"></i>Click al sito web</span><span class="font-bold">256</span></div><div class="flex items-center justify-between"><span class="flex items-center text-sm"><i data-lucide="map-pin" class="w-4 h-4 mr-2 text-indigo-500"></i>Richieste di indicazioni</span><span class="font-bold">102</span></div><div class="flex items-center justify-between"><span class="flex items-center text-sm"><i data-lucide="phone" class="w-4 h-4 mr-2 text-indigo-500"></i>Chiamate</span><span class="font-bold">78</span></div></div></div>
+                        <div class="bg-gray-50 p-4 rounded-lg"><h4 class="font-semibold mb-3 text-gray-700">Visibilità</h4><div class="space-y-3"><div class="flex items-center justify-between"><span class="flex items-center text-sm"><i data-lucide="search" class="w-4 h-4 mr-2 text-green-500"></i>Visualizzazioni su Ricerca</span><span class="font-bold">8.2k</span></div><div class="flex items-center justify-between"><span class="flex items-center text-sm"><i data-lucide="map" class="w-4 h-4 mr-2 text-green-500"></i>Visualizzazioni su Maps</span><span class="font-bold">4.5k</span></div><div class="flex items-center justify-between"><span class="flex items-center text-sm"><i data-lucide="star" class="w-4 h-4 mr-2 text-yellow-500"></i>Punteggio medio</span><a href="${reviewLink}" target="_blank" class="font-bold text-indigo-600 hover:underline">4.8 ★</a></div></div></div>
+                        <div class="bg-gray-50 p-4 rounded-lg"><h4 class="font-semibold mb-3 text-gray-700">Top Query di Ricerca</h4><ul class="space-y-1 text-sm text-gray-600 list-disc list-inside"><li>ristorante vicino a me</li><li>miglior cibo italiano</li><li>cena romantica</li></ul></div>
+                    </div>`;
+                } else {
+                    googleContent += `<div class="text-center py-8"><p class="text-gray-500 text-sm">Connetti il tuo account Google Business in Configurazione per vedere le statistiche complete.</p></div>`;
+                }
+                googleContainer.innerHTML = googleContent;
+                lucide.createIcons();
+            }
+            function renderWhatsappMetrics() { /* ... */ }
+            function renderGmailMetrics() { /* ... */ }
+            let followersChartInstance;
+            function renderFollowersChart() { /* ... */ }
+            function renderRecentProjects() { /* ... */ }
+            function renderPlatformSelection() {
+                const container = document.getElementById('platform-selection');
+                const format = document.getElementById('post-format').value;
+                const platforms = {
+                    post: ['Instagram', 'Facebook', 'Linkedin', 'Google Business'],
+                    story: ['Instagram', 'Facebook', 'WhatsApp'],
+                    reel: ['Instagram', 'Facebook']
+                };
+                container.innerHTML = platforms[format].map(p => `<label class="flex items-center"><input type="checkbox" class="h-5 w-5 rounded text-indigo-600 focus:ring-indigo-500"><span class="ml-2">${p}</span></label>`).join('');
+            }
+            let projectsStatusChartInstance, clientsSourceChartInstance;
+            function renderReports() { /* ... */ }
+            function renderClientsTable() { /* ... */ }
+            function renderProjectsList() { /* ... */ }
+            let currentDate = new Date();
+            function renderCalendar() { /* ... */ }
+            function renderCalendarDetails(dateStr) { /* ... */ }
+            function renderCompanyInfoForm() { /* ... */ }
+            function renderSettings() {
+                const container = document.getElementById('social-connections-settings');
+                const socialPlatforms = {
+                    instagram: { name: 'Instagram', icon: 'instagram' },
+                    facebook: { name: 'Facebook', icon: 'facebook' },
+                    linkedin: { name: 'LinkedIn', icon: 'linkedin' },
+                    whatsapp: { name: 'WhatsApp', icon: 'message-circle' }
+                };
+
+                container.innerHTML = Object.entries(socialPlatforms).map(([key, { name, icon }]) => {
+                    const isConnected = appData.connections[key];
+                    const buttonClass = isConnected
+                        ? 'bg-red-100 text-red-700 hover:bg-red-200 disconnect-social-btn'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 connect-social-btn';
+                    const buttonText = isConnected ? 'Disconnetti' : 'Connetti';
+                    const buttonIcon = isConnected ? 'unlink' : 'link';
+
+                    return `
+                        <div class="flex items-center justify-between p-4 rounded-lg bg-white border">
+                            <div class="flex items-center">
+                                <i data-lucide="${icon}" class="w-6 h-6 mr-3"></i>
+                                <span class="font-semibold text-lg">${name}</span>
+                            </div>
+                            <button data-platform="${key}" class="${buttonClass} font-semibold py-2 px-4 rounded-lg flex items-center transition-colors">
+                                <i data-lucide="${buttonIcon}" class="w-4 h-4 mr-2"></i>
+                                ${buttonText}
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+                lucide.createIcons();
+            }
+            function renderInvoicesList() { /* ... */ }
+            function openModal(innerHTML) { /* ... */ }
+            function closeModal(modal) { /* ... */ }
+            function openGoogleScopeModal() { /* ... */ }
+            function requestGoogleAuth(scopes, services) { /* ... */ }
+            function openScheduleModal() { /* ... */ }
+            function openImportModal() { /* ... */ }
+            function handleCsvFile(event, modal) { /* ... */ }
+            function showSocialImportContacts(modal) { /* ... */ }
+            function openClientModal(clientId = null) { /* ... */ }
+            function openProjectModal(projectId = null) { /* ... */ }
+            function openProjectDetailsModal(projectId) { /* ... */ }
+            async function uploadFileToDrive(file) { /* ... */ }
+            function createPicker(callback) { /* ... */ }
+            function openInvoiceModal() { /* ... */ }
+            function addInvoiceItem(modal) { /* ... */ }
+            function updateInvoiceTotals(modal) { /* ... */ }
+
+            function updateSocialPreview() {
+                const preview = document.getElementById('social-preview');
+                const text = document.getElementById('social-text').value;
+
+                preview.innerHTML = ''; // Always start fresh
+
+                if (!socialPostMedia && !text) {
+                    preview.innerHTML = `<p class="text-gray-400 text-center">La vista previa aparecerá aquí.</p>`;
+                    return;
+                }
+
+                // If there's media, handle it asynchronously.
+                if (socialPostMedia) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        // When media loads, reconstruct the preview from scratch
+                        preview.innerHTML = ''; // Clear again to be safe
+                        let mediaElement;
+
+                        if (socialPostMedia.type.startsWith('image/')) {
+                            mediaElement = document.createElement('img');
+                            mediaElement.src = e.target.result;
+                            mediaElement.className = 'max-w-full max-h-64 object-contain rounded-md';
+                        } else if (socialPostMedia.type.startsWith('video/')) {
+                            mediaElement = document.createElement('video');
+                            mediaElement.src = e.target.result;
+                            mediaElement.className = 'max-w-full max-h-64 object-contain rounded-md';
+                            mediaElement.controls = true;
+                        }
+
+                        if (mediaElement) {
+                            preview.appendChild(mediaElement);
+                        }
+
+                        if (text) {
+                            const textElement = document.createElement('p');
+                            textElement.textContent = text;
+                            textElement.className = 'mt-2 text-sm text-gray-700 whitespace-pre-wrap';
+                            preview.appendChild(textElement);
+                        }
+                    }
+                    reader.readAsDataURL(socialPostMedia);
+                } else {
+                    // If there's ONLY text, just render the text. This path is synchronous.
+                    const textElement = document.createElement('p');
+                    textElement.textContent = text;
+                    textElement.className = 'text-sm text-gray-700 whitespace-pre-wrap';
+                    preview.appendChild(textElement);
+                }
+            }
+
+            // --- INIZIALIZZAZIONE E AGGANCIO EVENTI ---
+            initializeDashboard();
+            navigateTo(window.location.hash || '#dashboard');
+
+            document.getElementById('authorize_button').onclick = handleAuthClick;
+            document.getElementById('signout_button').onclick = handleSignoutClick;
+            window.addEventListener('hashchange', () => navigateTo(window.location.hash || '#dashboard'));
+
+            document.getElementById('settings').addEventListener('click', e => {
+                const connectBtn = e.target.closest('.connect-social-btn');
+                if (connectBtn) {
+                    handleSocialConnect(connectBtn.dataset.platform);
+                }
+
+                const disconnectBtn = e.target.closest('.disconnect-social-btn');
+                if (disconnectBtn) {
+                    handleSocialDisconnect(disconnectBtn.dataset.platform);
+                }
+            });
+
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                document.getElementById('sidebar').classList.toggle('-translate-x-full');
+                document.getElementById('mobile-menu-overlay').classList.toggle('hidden');
+            });
+            document.getElementById('mobile-menu-overlay').addEventListener('click', () => {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('mobile-menu-overlay').classList.add('hidden');
+            });
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth < 768) {
+                         document.getElementById('sidebar').classList.add('-translate-x-full');
+                         document.getElementById('mobile-menu-overlay').classList.add('hidden');
+                    }
+                });
+            });
+
+            document.getElementById('import-clients-btn').addEventListener('click', openImportModal);
+            document.getElementById('add-client-btn').addEventListener('click', () => openClientModal());
+            document.getElementById('new-project-btn').addEventListener('click', () => openProjectModal());
+            document.getElementById('new-invoice-btn').addEventListener('click', openInvoiceModal);
+            document.getElementById('schedule-post-btn').addEventListener('click', openScheduleModal);
+
+            const socialTextInput = document.getElementById('social-text');
+            socialTextInput.addEventListener('input', () => {
+                const charCount = socialTextInput.value.length;
+                document.getElementById('char-count').textContent = charCount;
+                updateSocialPreview();
+            });
+
+            document.getElementById('upload-from-device-btn').addEventListener('click', () => {
+                document.getElementById('social-file-input').click();
+            });
+
+            document.getElementById('social-file-input').addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    socialPostMedia = file;
+                    const previewContainer = document.getElementById('social-file-preview-container');
+                    previewContainer.innerHTML = `
+                        <div class="flex items-center justify-between bg-gray-100 p-2 rounded-lg">
+                            <span class="font-medium truncate pr-2">${file.name}</span>
+                            <button id="remove-social-media" class="text-red-500 hover:text-red-700 p-1 rounded-full">
+                                <i data-lucide="x-circle" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    `;
+                    lucide.createIcons();
+                    updateSocialPreview();
+
+                    document.getElementById('remove-social-media').addEventListener('click', () => {
+                        socialPostMedia = null;
+                        previewContainer.innerHTML = '';
+                        document.getElementById('social-file-input').value = ''; // Reset file input
+                        updateSocialPreview();
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
